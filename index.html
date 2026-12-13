@@ -1,0 +1,660 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>變化盲視 Change Blindness 閃爍範式演示</title>
+<style>
+:root{--bg:#10141c;--panel:#1a2130;--panel2:#232d42;--text:#e8ecf4;--muted:#9aa7bd;--accent:#ffb454;--accent2:#57c7ff;--good:#4ade80;--bad:#f87171;--border:#2e3a52}
+*{box-sizing:border-box}
+body{margin:0;font-family:"PingFang TC","Microsoft JhengHei","Noto Sans TC",system-ui,sans-serif;background:var(--bg);color:var(--text);line-height:1.55}
+.wrap{max-width:860px;margin:0 auto;padding:16px 14px 40px}
+h1{font-size:1.5rem;margin:.2em 0 .1em}
+.sub{color:var(--muted);margin:0 0 14px;font-size:.95rem}
+.card{background:var(--panel);border:1px solid var(--border);border-radius:14px;padding:16px;margin:12px 0}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+label{font-size:.92rem;color:var(--muted)}
+select{background:var(--panel2);color:var(--text);border:1px solid var(--border);border-radius:8px;padding:6px 8px;font-size:1rem}
+button{background:var(--panel2);color:var(--text);border:1px solid var(--border);border-radius:10px;padding:10px 16px;font-size:1rem;cursor:pointer;touch-action:manipulation}
+button:active{transform:scale(.98)}
+button.primary{background:var(--accent);color:#1a1206;border-color:var(--accent);font-weight:700}
+button:disabled{opacity:.45;cursor:default}
+.stage{position:relative;background:#000;border:1px solid var(--border);border-radius:12px;overflow:hidden}
+canvas#scene{display:block;width:100%;height:auto;cursor:crosshair;touch-action:manipulation}
+.hud{display:flex;flex-wrap:wrap;gap:14px;justify-content:space-between;align-items:center;margin:10px 0}
+.hud .timer{font-size:1.6rem;font-weight:800;font-variant-numeric:tabular-nums;color:var(--accent)}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px}
+.stat{background:var(--panel2);border-radius:10px;padding:10px;text-align:center}
+.stat b{display:block;font-size:1.3rem}
+.stat span{color:var(--muted);font-size:.82rem}
+#msg{min-height:1.6em;font-size:1.05rem}
+footer{color:var(--muted);font-size:.85rem;margin-top:24px;border-top:1px solid var(--border);padding-top:12px}
+.hidden{display:none}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>👁️ 變化盲視 Change Blindness</h1>
+<p class="sub">兩張幾乎相同的畫面交替閃爍，中間插入短暫空白——其中只有<b>一個物件</b>在改變。點出它在哪裡！</p>
+
+<div class="card">
+<div class="row">
+<label>場景
+<select id="selScene">
+<option value="random" selected>隨機</option>
+<option value="city">🏙️ 城市街景</option>
+<option value="room">🛋️ 房間</option>
+<option value="landscape">🏞️ 鄉村風景</option>
+</select></label>
+<label>難度
+<select id="selDiff">
+<option value="easy">簡單（物件少、空白短）</option>
+<option value="medium" selected>中等</option>
+<option value="hard">困難（物件多、空白長、變化小）</option>
+</select></label>
+<button class="primary" id="btnNew">▶ 新回合</button>
+<button id="btnGiveUp" disabled>🏳️ 放棄看答案</button>
+</div>
+<div class="hud">
+<span class="timer" id="timer">0.0s</span>
+<span id="clickInfo" style="color:var(--muted)">點擊次數：0</span>
+<span id="roundInfo" style="color:var(--muted)"></span>
+</div>
+<div class="stage"><canvas id="scene" width="800" height="500"></canvas></div>
+<p id="msg">按「新回合」開始。畫面會在 A、B 兩版之間閃爍（中間有空白幀），找出唯一改變的物件並點它。</p>
+</div>
+
+<div class="card">
+<h2 style="margin-top:0">📊 我的統計</h2>
+<div class="stats">
+<div class="stat"><b id="stRounds">0</b><span>完成回合</span></div>
+<div class="stat"><b id="stAvg">–</b><span>平均用時</span></div>
+<div class="stat"><b id="stBest">–</b><span>最快紀錄</span></div>
+<div class="stat"><b id="stClicks">–</b><span>平均點擊</span></div>
+<div class="stat"><b id="stGiveUp">0</b><span>放棄次數</span></div>
+</div>
+<button id="btnClearStats" style="margin-top:12px">清除統計</button>
+</div>
+
+<div class="card">
+<h2 style="margin-top:0">什麼是變化盲視？</h2>
+<p><b>變化盲視（change blindness）</b>是指：當畫面改變的瞬間被某種干擾遮蔽時，人們往往無法察覺甚至很大的變化。本頁使用的是 Rensink、O'Regan 與 Clark（1997）提出的<b>閃爍範式（flicker paradigm）</b>：原圖與修改圖交替呈現，中間插入短暫空白。空白幀在整個視野產生瞬變訊號，淹沒了變化處本應產生的局部瞬變，於是注意必須逐一掃描物件才能找到差異——有時需要數十秒。</p>
+<p>這揭示了視覺系統的一個重要特性：我們對場景的內在表徵遠比主觀感受稀疏。我們以為自己「看見了整個畫面」，實際上大腦只詳細處理注意力所及之處，其餘多半是「需要時再看」的假設。類似效應也出現在電影連戲錯誤、目擊證詞與駕駛注意力研究中。</p>
+<p style="color:var(--muted)">小提示：變化可能是顏色改變、物件出現／消失、或位置移動。困難模式的空白時間更長、物件更多、變化更細微。</p>
+</div>
+
+<footer>免責聲明：本站為心理學教育與娛樂用途的互動演示，場景由程式程序化繪製，非正式心理測驗，不具診斷或評估功能。統計僅儲存在你的瀏覽器（localStorage）。</footer>
+</div>
+
+<script>
+"use strict";
+/* ================= core logic (pure, testable) ================= */
+var W=800,H=500;
+var DIFFICULTIES={
+  easy:  {objects:16,displayMs:600,blankMs:60, hitSlack:46,moveDist:90,colorShift:"big",  label:"簡單"},
+  medium:{objects:26,displayMs:450,blankMs:160,hitSlack:36,moveDist:64,colorShift:"big",  label:"中等"},
+  hard:  {objects:38,displayMs:350,blankMs:320,hitSlack:26,moveDist:42,colorShift:"small",label:"困難"}
+};
+var CHANGE_TYPES=["color","appear","disappear","move"];
+var PALETTE=["#e74c3c","#e67e22","#f1c40f","#2ecc71","#1abc9c","#3498db","#9b59b6","#e84393","#ecf0f1","#95a5a6"];
+
+function mulberry32(seed){
+  var a=seed>>>0;
+  return function(){
+    a|=0;a=a+0x6D2B79F5|0;
+    var t=Math.imul(a^a>>>15,1|a);
+    t=t+Math.imul(t^t>>>7,61|t)^t;
+    return((t^t>>>14)>>>0)/4294967296;
+  };
+}
+
+/* Object kinds per scene with size ranges [minW,maxW,minH,maxH] and
+   vertical band [yMin,yMax] as fraction of H (ground-ish placement). */
+var SCENE_DEFS={
+  city:{sky:["#87b5d6","#cfe8f5"],ground:"#5d6d7e",groundY:0.78,kinds:{
+    building:[70,130,140,300,0.18,0.78],tree:[36,56,70,110,0.55,0.80],
+    car:[70,100,30,44,0.78,0.92],lamp:[16,22,80,110,0.55,0.82],
+    cloud:[80,140,30,46,0.04,0.22],sign:[34,48,44,60,0.55,0.80],
+    hydrant:[20,28,30,42,0.78,0.92],bike:[46,60,34,46,0.78,0.92]}},
+  room:{sky:["#d9c7a7","#efe3cb"],ground:"#8a6a48",groundY:0.80,kinds:{
+    sofa:[130,180,60,84,0.58,0.82],table:[90,130,44,60,0.62,0.86],
+    lamp:[30,44,90,130,0.42,0.82],picture:[60,100,50,80,0.10,0.34],
+    shelf:[70,100,120,170,0.30,0.80],plant:[36,54,60,90,0.55,0.84],
+    window:[90,130,110,150,0.08,0.42],clock:[44,60,44,60,0.08,0.26],
+    chair:[44,60,64,88,0.56,0.84],rug:[140,200,26,40,0.84,0.95],
+    tv:[100,140,60,84,0.36,0.60],vase:[24,36,40,58,0.60,0.84]}},
+  landscape:{sky:["#7ec8e3","#e8f7ee"],ground:"#58a05c",groundY:0.62,kinds:{
+    tree:[44,72,90,150,0.36,0.72],house:[110,160,90,130,0.40,0.68],
+    cloud:[90,150,32,50,0.04,0.20],mountain:[150,230,110,170,0.18,0.62],
+    rock:[36,64,26,44,0.66,0.92],flower:[24,38,34,52,0.70,0.94],
+    fence:[90,140,36,52,0.62,0.80],sun:[56,76,56,76,0.04,0.18],
+    cow:[70,96,48,66,0.64,0.86],bush:[48,76,34,54,0.62,0.90]}}
+};
+var SCENE_TYPES=Object.keys(SCENE_DEFS);
+
+function pick(rng,arr){return arr[Math.floor(rng()*arr.length)];}
+
+/* Build a scene: N non-overlapping-ish objects + exactly one change.
+   Returns {type,difficulty,objects,change:{objectId,kind,before,after}}
+   where before/after are full object states (or null when absent). */
+function generateScene(type,difficulty,seed){
+  var diff=DIFFICULTIES[difficulty]||DIFFICULTIES.medium;
+  var rng=mulberry32(seed==null?Math.floor(Math.random()*1e9):seed);
+  if(SCENE_TYPES.indexOf(type)<0)type=pick(rng,SCENE_TYPES);
+  var def=SCENE_DEFS[type];
+  var kindNames=Object.keys(def.kinds);
+  var objects=[],tries=0;
+  while(objects.length<diff.objects&&tries<diff.objects*60){
+    tries++;
+    var kind=pick(rng,kindNames),spec=def.kinds[kind];
+    var w=spec[0]+rng()*(spec[1]-spec[0]);
+    var h=spec[2]+rng()*(spec[3]-spec[2]);
+    var x=10+rng()*(W-w-20);
+    var yTop=spec[4]*H,yBot=spec[5]*H;
+    var y=yTop+rng()*Math.max(1,(yBot-yTop));
+    y=Math.min(y,H-h-4);
+    /* reject heavy overlaps so the change stays visible */
+    var overlap=false;
+    for(var i=0;i<objects.length;i++){
+      var o=objects[i];
+      var ox=Math.min(x+w,o.x+o.w)-Math.max(x,o.x);
+      var oy=Math.min(y+h,o.y+o.h)-Math.max(y,o.y);
+      if(ox>0&&oy>0&&ox*oy>0.45*Math.min(w*h,o.w*o.h)){overlap=true;break;}
+    }
+    if(overlap)continue;
+    objects.push({id:objects.length,kind:kind,x:x,y:y,w:w,h:h,
+      color:pick(rng,PALETTE),seed:Math.floor(rng()*1e9)});
+  }
+  /* choose a change target: prefer reasonably sized objects */
+  var candidates=objects.filter(function(o){return o.w*o.h>=900;});
+  if(!candidates.length)candidates=objects.slice();
+  var target=pick(rng,candidates);
+  var changeType=pick(rng,CHANGE_TYPES);
+  var before=cloneObj(target),after=cloneObj(target);
+  if(changeType==="color"){
+    after.color=shiftedColor(target.color,diff.colorShift,rng);
+  }else if(changeType==="move"){
+    var dx=(rng()<0.5?-1:1)*diff.moveDist*(0.8+rng()*0.5);
+    var dy=(rng()<0.5?-1:1)*diff.moveDist*0.35*rng();
+    after.x=clamp(target.x+dx,4,W-target.w-4);
+    after.y=clamp(target.y+dy,4,H-target.h-4);
+    if(Math.abs(after.x-target.x)<24){ /* pushed against edge: go other way */
+      after.x=clamp(target.x-dx,4,W-target.w-4);
+    }
+  }else if(changeType==="disappear"){
+    after=null;
+  }else if(changeType==="appear"){
+    before=null;
+  }
+  return{type:type,difficulty:difficulty,width:W,height:H,objects:objects,
+    change:{objectId:target.id,kind:target.kind,type:changeType,before:before,after:after}};
+}
+function cloneObj(o){return o?JSON.parse(JSON.stringify(o)):null;}
+function clamp(v,lo,hi){return Math.max(lo,Math.min(hi,v));}
+
+/* big shift: a clearly different palette colour; small shift: nearby hue */
+function shiftedColor(color,mode,rng){
+  if(mode==="small"){
+    var rgb=hexToRgb(color);
+    var f=rng()<0.5?0.62:1.45;
+    return rgbToHex(clamp(rgb[0]*f,0,255),clamp(rgb[1]*f,0,255),clamp(rgb[2]*f,0,255));
+  }
+  var others=PALETTE.filter(function(c){return c!==color;});
+  return pick(rng,others);
+}
+function hexToRgb(hex){
+  return[parseInt(hex.slice(1,3),16),parseInt(hex.slice(3,5),16),parseInt(hex.slice(5,7),16)];
+}
+function rgbToHex(r,g,b){
+  function p(v){var s=Math.round(v).toString(16);return s.length<2?"0"+s:s;}
+  return"#"+p(r)+p(g)+p(b);
+}
+
+/* The object list to draw for version "A" (before) or "B" (after). */
+function applyVersion(scene,version){
+  var out=[];
+  scene.objects.forEach(function(o){
+    if(o.id===scene.change.objectId){
+      var state=(version==="A")?scene.change.before:scene.change.after;
+      if(state)out.push(state);
+    }else out.push(o);
+  });
+  return out;
+}
+
+/* Click detection: hit if within the changed object's box (expanded by
+   slack) in either version, or within slack of its centre. */
+function hitTest(scene,x,y){
+  var diff=DIFFICULTIES[scene.difficulty]||DIFFICULTIES.medium;
+  var slack=diff.hitSlack;
+  var states=[scene.change.before,scene.change.after].filter(Boolean);
+  for(var i=0;i<states.length;i++){
+    var o=states[i];
+    if(x>=o.x-slack*0.5&&x<=o.x+o.w+slack*0.5&&
+       y>=o.y-slack*0.5&&y<=o.y+o.h+slack*0.5)return true;
+    var cx=o.x+o.w/2,cy=o.y+o.h/2;
+    var r=Math.max(o.w,o.h)/2+slack*0.5;
+    if((x-cx)*(x-cx)+(y-cy)*(y-cy)<=r*r)return true;
+  }
+  return false;
+}
+function changeCenter(scene){
+  var states=[scene.change.before,scene.change.after].filter(Boolean);
+  var sx=0,sy=0;
+  states.forEach(function(o){sx+=o.x+o.w/2;sy+=o.y+o.h/2;});
+  return{x:sx/states.length,y:sy/states.length};
+}
+
+/* ================= stats ================= */
+var STATS_KEY="change-blindness-stats-v1";
+function emptyStats(){return{rounds:0,giveUps:0,totalMs:0,bestMs:null,totalClicks:0};}
+function loadStats(){
+  try{
+    var raw=localStorage.getItem(STATS_KEY);
+    if(!raw)return emptyStats();
+    var s=JSON.parse(raw),e=emptyStats();
+    for(var k in e)if(typeof s[k]==="number"||s[k]===null)e[k]=s[k];
+    return e;
+  }catch(err){return emptyStats();}
+}
+function recordResult(stats,ms,clicks,gaveUp){
+  var s=JSON.parse(JSON.stringify(stats));
+  if(gaveUp){s.giveUps++;}
+  else{
+    s.rounds++;s.totalMs+=ms;s.totalClicks+=clicks;
+    if(s.bestMs===null||ms<s.bestMs)s.bestMs=ms;
+  }
+  return s;
+}
+function summarize(stats){
+  return{
+    rounds:stats.rounds,giveUps:stats.giveUps,
+    avgMs:stats.rounds?stats.totalMs/stats.rounds:null,
+    bestMs:stats.bestMs,
+    avgClicks:stats.rounds?stats.totalClicks/stats.rounds:null
+  };
+}
+function saveStats(stats){
+  try{localStorage.setItem(STATS_KEY,JSON.stringify(stats));}catch(e){}
+}
+
+/* ================= drawing ================= */
+if(typeof CanvasRenderingContext2D!=="undefined"&&
+   !CanvasRenderingContext2D.prototype.roundRect){
+  CanvasRenderingContext2D.prototype.roundRect=function(x,y,w,h,r){
+    r=Math.min(r,w/2,h/2);
+    this.moveTo(x+r,y);
+    this.arcTo(x+w,y,x+w,y+h,r);this.arcTo(x+w,y+h,x,y+h,r);
+    this.arcTo(x,y+h,x,y,r);this.arcTo(x,y,x+w,y,r);
+    this.closePath();return this;
+  };
+}
+function shade(hex,f){
+  var rgb=hexToRgb(hex);
+  return rgbToHex(clamp(rgb[0]*f,0,255),clamp(rgb[1]*f,0,255),clamp(rgb[2]*f,0,255));
+}
+function drawObject(ctx,o){
+  var x=o.x,y=o.y,w=o.w,h=o.h,c=o.color;
+  var rng=mulberry32(o.seed);
+  ctx.save();
+  switch(o.kind){
+    case "building":
+      ctx.fillStyle=c;ctx.fillRect(x,y,w,h);
+      ctx.fillStyle=shade(c,0.7);ctx.fillRect(x,y,w,8);
+      ctx.fillStyle="rgba(255,244,180,0.9)";
+      for(var wy=y+16;wy<y+h-14;wy+=20)
+        for(var wx=x+8;wx<x+w-12;wx+=18)
+          if(rng()>0.35)ctx.fillRect(wx,wy,10,12);
+      break;
+    case "tree":
+      ctx.fillStyle="#7a4a21";ctx.fillRect(x+w/2-4,y+h*0.55,8,h*0.45);
+      ctx.fillStyle=c==="#ecf0f1"?"#2e8b57":c;
+      [[0.5,0.28,0.42],[0.28,0.45,0.3],[0.72,0.45,0.3]].forEach(function(p){
+        ctx.beginPath();ctx.arc(x+w*p[0],y+h*p[1],w*p[2],0,Math.PI*2);ctx.fill();
+      });
+      break;
+    case "car":
+      ctx.fillStyle=c;
+      ctx.beginPath();ctx.roundRect(x,y+h*0.35,w,h*0.5,8);ctx.fill();
+      ctx.beginPath();ctx.roundRect(x+w*0.2,y,w*0.55,h*0.45,8);ctx.fill();
+      ctx.fillStyle="#bfe6f5";ctx.fillRect(x+w*0.26,y+4,w*0.42,h*0.3);
+      ctx.fillStyle="#222";
+      [0.22,0.78].forEach(function(p){ctx.beginPath();ctx.arc(x+w*p,y+h*0.88,h*0.2,0,Math.PI*2);ctx.fill();});
+      break;
+    case "lamp":
+      ctx.fillStyle="#444";ctx.fillRect(x+w/2-2,y+h*0.18,4,h*0.82);
+      ctx.fillStyle=c;ctx.beginPath();ctx.arc(x+w/2,y+h*0.12,w*0.55,0,Math.PI*2);ctx.fill();
+      ctx.strokeStyle="#333";ctx.stroke();
+      break;
+    case "cloud":
+      ctx.fillStyle="rgba(255,255,255,0.92)";
+      [[0.3,0.62,0.3],[0.55,0.45,0.36],[0.78,0.62,0.27]].forEach(function(p){
+        ctx.beginPath();ctx.arc(x+w*p[0],y+h*p[1],h*p[2]*1.4,0,Math.PI*2);ctx.fill();
+      });
+      break;
+    case "sign":
+      ctx.fillStyle="#666";ctx.fillRect(x+w/2-2,y+h*0.4,4,h*0.6);
+      ctx.fillStyle=c;ctx.beginPath();ctx.roundRect(x,y,w,h*0.45,4);ctx.fill();
+      ctx.fillStyle="#fff";ctx.fillRect(x+6,y+h*0.14,w-12,5);ctx.fillRect(x+6,y+h*0.27,w-18,5);
+      break;
+    case "hydrant":
+      ctx.fillStyle=c;ctx.beginPath();ctx.roundRect(x+w*0.2,y+h*0.25,w*0.6,h*0.75,5);ctx.fill();
+      ctx.beginPath();ctx.arc(x+w/2,y+h*0.25,w*0.3,Math.PI,0);ctx.fill();
+      ctx.fillRect(x,y+h*0.45,w,h*0.16);
+      break;
+    case "bike":
+      ctx.strokeStyle=c;ctx.lineWidth=3;
+      [0.22,0.78].forEach(function(p){ctx.beginPath();ctx.arc(x+w*p,y+h*0.72,h*0.26,0,Math.PI*2);ctx.stroke();});
+      ctx.beginPath();
+      ctx.moveTo(x+w*0.22,y+h*0.72);ctx.lineTo(x+w*0.48,y+h*0.35);
+      ctx.lineTo(x+w*0.78,y+h*0.72);ctx.moveTo(x+w*0.48,y+h*0.35);
+      ctx.lineTo(x+w*0.72,y+h*0.32);ctx.stroke();
+      break;
+    case "sofa":
+      ctx.fillStyle=c;ctx.beginPath();ctx.roundRect(x,y+h*0.25,w,h*0.75,10);ctx.fill();
+      ctx.fillStyle=shade(c,0.8);
+      ctx.beginPath();ctx.roundRect(x,y,w,h*0.45,10);ctx.fill();
+      ctx.fillRect(x+w*0.48,y+h*0.3,4,h*0.6);
+      break;
+    case "table":
+      ctx.fillStyle=c;ctx.fillRect(x,y,w,h*0.22);
+      ctx.fillStyle=shade(c,0.65);
+      ctx.fillRect(x+6,y+h*0.22,7,h*0.78);ctx.fillRect(x+w-13,y+h*0.22,7,h*0.78);
+      break;
+    case "picture":
+      ctx.fillStyle="#6b4a2a";ctx.fillRect(x,y,w,h);
+      ctx.fillStyle=c;ctx.fillRect(x+6,y+6,w-12,h-12);
+      ctx.fillStyle="rgba(255,255,255,0.75)";
+      ctx.beginPath();ctx.arc(x+w*0.68,y+h*0.32,h*0.14,0,Math.PI*2);ctx.fill();
+      ctx.fillStyle=shade(c,0.6);
+      ctx.beginPath();ctx.moveTo(x+6,y+h-6);ctx.lineTo(x+w*0.45,y+h*0.45);
+      ctx.lineTo(x+w-6,y+h-6);ctx.closePath();ctx.fill();
+      break;
+    case "shelf":
+      ctx.fillStyle="#7a5636";ctx.fillRect(x,y,w,h);
+      for(var sy=y+8;sy<y+h-16;sy+=h/4){
+        ctx.fillStyle="#5d4026";ctx.fillRect(x+4,sy+h/4-6,w-8,5);
+        var bx=x+8;
+        while(bx<x+w-14){
+          var bw=7+rng()*7;
+          ctx.fillStyle=PALETTE[Math.floor(rng()*PALETTE.length)];
+          ctx.fillRect(bx,sy,bw,h/4-8);bx+=bw+2;
+        }
+      }
+      break;
+    case "plant":
+      ctx.fillStyle="#b5651d";
+      ctx.beginPath();ctx.moveTo(x+w*0.25,y+h*0.65);ctx.lineTo(x+w*0.75,y+h*0.65);
+      ctx.lineTo(x+w*0.65,y+h);ctx.lineTo(x+w*0.35,y+h);ctx.closePath();ctx.fill();
+      ctx.strokeStyle=c==="#ecf0f1"?"#2e8b57":c;ctx.lineWidth=4;
+      for(var li=0;li<5;li++){
+        var ang=-Math.PI/2+(li-2)*0.45;
+        ctx.beginPath();ctx.moveTo(x+w/2,y+h*0.68);
+        ctx.quadraticCurveTo(x+w/2+Math.cos(ang)*w*0.4,y+h*0.4,
+          x+w/2+Math.cos(ang)*w*0.55,y+h*0.68+Math.sin(ang)*h*0.6);ctx.stroke();
+      }
+      break;
+    case "window":
+      ctx.fillStyle="#8a6a48";ctx.fillRect(x,y,w,h);
+      ctx.fillStyle="#bfe6f5";ctx.fillRect(x+6,y+6,w-12,h-12);
+      ctx.fillStyle=c;ctx.fillRect(x+6,y+6,w*0.22,h-12);ctx.fillRect(x+w-w*0.22-6,y+6,w*0.22,h-12);
+      ctx.strokeStyle="#8a6a48";ctx.lineWidth=4;
+      ctx.beginPath();ctx.moveTo(x+w/2,y+6);ctx.lineTo(x+w/2,y+h-6);ctx.stroke();
+      break;
+    case "clock":
+      ctx.fillStyle="#fff";ctx.beginPath();ctx.arc(x+w/2,y+h/2,w/2,0,Math.PI*2);ctx.fill();
+      ctx.strokeStyle=c;ctx.lineWidth=5;ctx.stroke();
+      ctx.strokeStyle="#222";ctx.lineWidth=3;
+      ctx.beginPath();ctx.moveTo(x+w/2,y+h/2);ctx.lineTo(x+w/2,y+h*0.22);ctx.stroke();
+      ctx.beginPath();ctx.moveTo(x+w/2,y+h/2);ctx.lineTo(x+w*0.72,y+h*0.58);ctx.stroke();
+      break;
+    case "chair":
+      ctx.fillStyle=c;
+      ctx.fillRect(x+w*0.12,y,w*0.16,h*0.55);
+      ctx.fillRect(x,y+h*0.5,w,h*0.14);
+      ctx.fillRect(x+w*0.08,y+h*0.64,w*0.12,h*0.36);
+      ctx.fillRect(x+w*0.8,y+h*0.64,w*0.12,h*0.36);
+      break;
+    case "rug":
+      ctx.fillStyle=c;ctx.beginPath();ctx.ellipse(x+w/2,y+h/2,w/2,h/2,0,0,Math.PI*2);ctx.fill();
+      ctx.strokeStyle=shade(c,0.65);ctx.lineWidth=4;
+      ctx.beginPath();ctx.ellipse(x+w/2,y+h/2,w*0.36,h*0.32,0,0,Math.PI*2);ctx.stroke();
+      break;
+    case "tv":
+      ctx.fillStyle="#222";ctx.beginPath();ctx.roundRect(x,y,w,h*0.85,6);ctx.fill();
+      ctx.fillStyle=c;ctx.fillRect(x+6,y+6,w-12,h*0.85-12);
+      ctx.fillStyle="#222";ctx.fillRect(x+w*0.42,y+h*0.85,w*0.16,h*0.15);
+      break;
+    case "vase":
+      ctx.fillStyle=c;
+      ctx.beginPath();ctx.moveTo(x+w*0.35,y);ctx.lineTo(x+w*0.65,y);
+      ctx.quadraticCurveTo(x+w,y+h*0.55,x+w*0.72,y+h);
+      ctx.lineTo(x+w*0.28,y+h);ctx.quadraticCurveTo(x,y+h*0.55,x+w*0.35,y);ctx.fill();
+      break;
+    case "house":
+      ctx.fillStyle=c;ctx.fillRect(x+w*0.12,y+h*0.4,w*0.76,h*0.6);
+      ctx.fillStyle=shade(c,0.55);
+      ctx.beginPath();ctx.moveTo(x,y+h*0.42);ctx.lineTo(x+w/2,y);
+      ctx.lineTo(x+w,y+h*0.42);ctx.closePath();ctx.fill();
+      ctx.fillStyle="#5d4026";ctx.fillRect(x+w*0.43,y+h*0.66,w*0.15,h*0.34);
+      ctx.fillStyle="#fff2b0";
+      ctx.fillRect(x+w*0.2,y+h*0.55,w*0.14,h*0.16);
+      ctx.fillRect(x+w*0.66,y+h*0.55,w*0.14,h*0.16);
+      break;
+    case "mountain":
+      ctx.fillStyle="#7f8c9b";
+      ctx.beginPath();ctx.moveTo(x,y+h);ctx.lineTo(x+w/2,y);ctx.lineTo(x+w,y+h);ctx.closePath();ctx.fill();
+      ctx.fillStyle="#fff";
+      ctx.beginPath();ctx.moveTo(x+w*0.38,y+h*0.26);ctx.lineTo(x+w/2,y);
+      ctx.lineTo(x+w*0.62,y+h*0.26);ctx.lineTo(x+w*0.54,y+h*0.2);
+      ctx.lineTo(x+w*0.46,y+h*0.3);ctx.closePath();ctx.fill();
+      break;
+    case "rock":
+      ctx.fillStyle="#8d99ae";
+      ctx.beginPath();ctx.moveTo(x,y+h);ctx.lineTo(x+w*0.15,y+h*0.35);
+      ctx.lineTo(x+w*0.5,y+h*0.1);ctx.lineTo(x+w*0.85,y+h*0.4);
+      ctx.lineTo(x+w,y+h);ctx.closePath();ctx.fill();
+      ctx.fillStyle=shade("#8d99ae",0.75);
+      ctx.beginPath();ctx.moveTo(x+w*0.5,y+h*0.1);ctx.lineTo(x+w*0.85,y+h*0.4);
+      ctx.lineTo(x+w,y+h);ctx.lineTo(x+w*0.55,y+h);ctx.closePath();ctx.fill();
+      break;
+    case "flower":
+      ctx.strokeStyle="#2e8b57";ctx.lineWidth=3;
+      ctx.beginPath();ctx.moveTo(x+w/2,y+h);ctx.lineTo(x+w/2,y+h*0.4);ctx.stroke();
+      ctx.fillStyle=c;
+      for(var pi=0;pi<6;pi++){
+        var pa=pi*Math.PI/3;
+        ctx.beginPath();ctx.arc(x+w/2+Math.cos(pa)*w*0.26,y+h*0.3+Math.sin(pa)*w*0.26,w*0.2,0,Math.PI*2);ctx.fill();
+      }
+      ctx.fillStyle="#f7d154";ctx.beginPath();ctx.arc(x+w/2,y+h*0.3,w*0.16,0,Math.PI*2);ctx.fill();
+      break;
+    case "fence":
+      ctx.fillStyle=c==="#ecf0f1"?"#a9744f":c;
+      for(var fx=x;fx<x+w-8;fx+=w/6)ctx.fillRect(fx,y,w/9,h);
+      ctx.fillRect(x,y+h*0.25,w,h*0.14);ctx.fillRect(x,y+h*0.62,w,h*0.14);
+      break;
+    case "sun":
+      ctx.strokeStyle="#f39c12";ctx.lineWidth=4;
+      for(var si=0;si<8;si++){
+        var sa=si*Math.PI/4;
+        ctx.beginPath();
+        ctx.moveTo(x+w/2+Math.cos(sa)*w*0.36,y+h/2+Math.sin(sa)*h*0.36);
+        ctx.lineTo(x+w/2+Math.cos(sa)*w*0.5,y+h/2+Math.sin(sa)*h*0.5);ctx.stroke();
+      }
+      ctx.fillStyle="#ffd93b";ctx.beginPath();ctx.arc(x+w/2,y+h/2,w*0.34,0,Math.PI*2);ctx.fill();
+      break;
+    case "cow":
+      ctx.fillStyle="#f5f5f0";ctx.beginPath();ctx.roundRect(x,y+h*0.25,w*0.78,h*0.5,10);ctx.fill();
+      ctx.fillStyle=c;
+      ctx.beginPath();ctx.ellipse(x+w*0.32,y+h*0.48,w*0.16,h*0.16,0.4,0,Math.PI*2);ctx.fill();
+      ctx.beginPath();ctx.ellipse(x+w*0.58,y+h*0.6,w*0.12,h*0.12,-0.3,0,Math.PI*2);ctx.fill();
+      ctx.fillStyle="#f5f5f0";ctx.beginPath();ctx.roundRect(x+w*0.76,y+h*0.18,w*0.24,h*0.36,6);ctx.fill();
+      ctx.fillStyle="#e8a0b4";ctx.fillRect(x+w*0.88,y+h*0.42,w*0.12,h*0.14);
+      ctx.fillStyle="#ddd";
+      ctx.fillRect(x+w*0.1,y+h*0.72,w*0.08,h*0.28);ctx.fillRect(x+w*0.62,y+h*0.72,w*0.08,h*0.28);
+      break;
+    case "bush":
+      ctx.fillStyle=c==="#ecf0f1"?"#3d9970":c;
+      [[0.3,0.6,0.3],[0.55,0.45,0.36],[0.78,0.62,0.27]].forEach(function(p){
+        ctx.beginPath();ctx.arc(x+w*p[0],y+h*p[1],w*p[2]*0.8,0,Math.PI*2);ctx.fill();
+      });
+      break;
+    default:
+      ctx.fillStyle=c;ctx.fillRect(x,y,w,h);
+  }
+  ctx.restore();
+}
+
+function drawScene(ctx,scene,version){
+  var def=SCENE_DEFS[scene.type];
+  var grad=ctx.createLinearGradient(0,0,0,H);
+  grad.addColorStop(0,def.sky[0]);grad.addColorStop(1,def.sky[1]);
+  ctx.fillStyle=grad;ctx.fillRect(0,0,W,H);
+  ctx.fillStyle=def.ground;
+  ctx.fillRect(0,def.groundY*H,W,H-def.groundY*H);
+  if(scene.type==="city"){
+    ctx.fillStyle="#f7d154";
+    for(var i=0;i<10;i++)ctx.fillRect(i*84+10,H*0.9,44,6);
+  }
+  /* draw back-to-front by y so nearer objects overlap naturally */
+  var objs=applyVersion(scene,version).slice().sort(function(a,b){return a.y-b.y;});
+  objs.forEach(function(o){drawObject(ctx,o);});
+}
+
+/* ================= UI / flicker loop ================= */
+var $=function(id){return document.getElementById(id);};
+var canvas=$("scene"),ctx=null;
+try{ctx=canvas.getContext("2d");}catch(e){}
+var round=null; /* {scene,version,timerIds,startMs,clicks,running,tickId,missMarks} */
+var stats=loadStats();
+
+function fmtMs(ms){return ms===null||ms===undefined?"–":(ms/1000).toFixed(1)+"s";}
+function renderStats(){
+  var s=summarize(stats);
+  $("stRounds").textContent=s.rounds;
+  $("stAvg").textContent=fmtMs(s.avgMs);
+  $("stBest").textContent=fmtMs(s.bestMs);
+  $("stClicks").textContent=s.avgClicks===null?"–":s.avgClicks.toFixed(1);
+  $("stGiveUp").textContent=s.giveUps;
+}
+function drawBlank(){
+  if(!ctx)return;
+  ctx.fillStyle="#888";ctx.fillRect(0,0,W,H);
+}
+function drawCurrent(){
+  if(!ctx||!round)return;
+  drawScene(ctx,round.scene,round.version);
+  round.missMarks.forEach(function(m){
+    ctx.strokeStyle="#f87171";ctx.lineWidth=3;
+    ctx.beginPath();
+    ctx.moveTo(m.x-9,m.y-9);ctx.lineTo(m.x+9,m.y+9);
+    ctx.moveTo(m.x+9,m.y-9);ctx.lineTo(m.x-9,m.y+9);ctx.stroke();
+  });
+}
+function scheduleFlicker(){
+  var diff=DIFFICULTIES[round.scene.difficulty];
+  drawCurrent();
+  round.timerIds.push(setTimeout(function(){
+    if(!round||!round.running)return;
+    drawBlank();
+    round.timerIds.push(setTimeout(function(){
+      if(!round||!round.running)return;
+      round.version=round.version==="A"?"B":"A";
+      scheduleFlicker();
+    },diff.blankMs));
+  },diff.displayMs));
+}
+function stopTimers(){
+  if(!round)return;
+  round.timerIds.forEach(clearTimeout);
+  round.timerIds=[];
+  if(round.tickId)clearInterval(round.tickId);
+}
+var SCENE_LABEL={city:"🏙️ 城市街景",room:"🛋️ 房間",landscape:"🏞️ 鄉村風景"};
+var CHANGE_LABEL={color:"顏色改變",appear:"物件出現",disappear:"物件消失",move:"位置移動"};
+
+function newRound(){
+  stopTimers();
+  var type=$("selScene").value,diff=$("selDiff").value;
+  var scene=generateScene(type==="random"?null:type,diff);
+  round={scene:scene,version:"A",timerIds:[],startMs:Date.now(),
+    clicks:0,running:true,missMarks:[],tickId:null};
+  $("btnGiveUp").disabled=false;
+  $("clickInfo").textContent="點擊次數：0";
+  $("roundInfo").textContent=SCENE_LABEL[scene.type]+" · "+DIFFICULTIES[diff].label+
+    " · 物件 "+scene.objects.length+" 個";
+  $("msg").textContent="閃爍中…找出唯一改變的物件，點它！";
+  round.tickId=setInterval(function(){
+    if(round&&round.running)
+      $("timer").textContent=((Date.now()-round.startMs)/1000).toFixed(1)+"s";
+  },100);
+  scheduleFlicker();
+}
+function reveal(found,ms){
+  stopTimers();
+  round.running=false;
+  $("btnGiveUp").disabled=true;
+  if(ctx){
+    drawScene(ctx,round.scene,"A");
+    var c=changeCenter(round.scene);
+    ctx.strokeStyle=found?"#4ade80":"#ffb454";ctx.lineWidth=4;
+    ctx.beginPath();ctx.arc(c.x,c.y,44,0,Math.PI*2);ctx.stroke();
+    ctx.beginPath();ctx.arc(c.x,c.y,52,0,Math.PI*2);
+    ctx.strokeStyle="rgba(255,255,255,0.6)";ctx.lineWidth=2;ctx.stroke();
+  }
+  var ch=round.scene.change;
+  $("msg").textContent=(found
+    ?"🎉 找到了！用時 "+fmtMs(ms)+"，點擊 "+round.clicks+" 次。"
+    :"答案在圈圈處。")+
+    " 變化類型：「"+CHANGE_LABEL[ch.type]+"」。按「新回合」再挑戰一次。";
+}
+canvas.addEventListener("click",function(e){
+  if(!round||!round.running)return;
+  var rect=canvas.getBoundingClientRect();
+  var x=(e.clientX-rect.left)/rect.width*W;
+  var y=(e.clientY-rect.top)/rect.height*H;
+  round.clicks++;
+  $("clickInfo").textContent="點擊次數："+round.clicks;
+  if(hitTest(round.scene,x,y)){
+    var ms=Date.now()-round.startMs;
+    $("timer").textContent=fmtMs(ms);
+    stats=recordResult(stats,ms,round.clicks,false);
+    saveStats(stats);renderStats();
+    reveal(true,ms);
+  }else{
+    round.missMarks.push({x:x,y:y});
+    if(round.missMarks.length>6)round.missMarks.shift();
+    $("msg").textContent="不是那裡…繼續掃描，變化可能在你意想不到的地方。";
+  }
+});
+$("btnNew").addEventListener("click",newRound);
+$("btnGiveUp").addEventListener("click",function(){
+  if(!round||!round.running)return;
+  stats=recordResult(stats,0,round.clicks,true);
+  saveStats(stats);renderStats();
+  reveal(false,0);
+});
+$("btnClearStats").addEventListener("click",function(){
+  stats=emptyStats();saveStats(stats);renderStats();
+});
+
+/* idle placeholder scene */
+(function(){
+  if(!ctx)return;
+  var demo=generateScene("city","medium",20261214);
+  drawScene(ctx,demo,"A");
+})();
+renderStats();
+
+window.__app={
+  W:W,H:H,DIFFICULTIES:DIFFICULTIES,CHANGE_TYPES:CHANGE_TYPES,
+  SCENE_TYPES:SCENE_TYPES,mulberry32:mulberry32,
+  generateScene:generateScene,applyVersion:applyVersion,
+  hitTest:hitTest,changeCenter:changeCenter,
+  shiftedColor:shiftedColor,hexToRgb:hexToRgb,rgbToHex:rgbToHex,
+  emptyStats:emptyStats,recordResult:recordResult,summarize:summarize,
+  loadStats:loadStats
+};
+</script>
+</body>
+</html>
